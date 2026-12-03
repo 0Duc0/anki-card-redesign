@@ -62,3 +62,43 @@ def test_hints_are_visible_without_clicking(col):
     hint_lines = [line for line in opened.splitlines() if line.strip() and line not in closed]
     assert "Hints" in closed and "Hints" not in opened
     assert hint_lines, (closed, opened)
+
+
+def _old_hints(col, nid, items, not_line=""):
+    note = col.get_note(nid)
+    key = next(k for k in note.keys() if k in ("ProductionPrompt", "MeaningPromptHTML"))
+    base = note[key].split("<details", 1)[0]
+    note[key] = base + H.hints_block(items, not_line) + H.END
+    col.update_note(note)
+    return note
+
+
+def test_old_layout_gets_the_mask_once_and_stays_current(col, monkeypatch):
+    col, nids = col
+    model = runner.find_model(col, "cn")
+    for t in model["tmpls"]:                       # the layout as installed before 2.4.0
+        t["qfmt"] = H.set_mask(t["qfmt"], None)
+    col.models.update_dict(model)
+    assert runner.ensure_hint_mask(col) is True
+    assert runner.ensure_hint_mask(col) is False   # once only
+    monkeypatch.setattr(runner, "hints_open", lambda lang: False)
+    assert not deckupdate.layout_needed(col, "cn")
+    runner.set_hints_open(col, "cn", True)
+    monkeypatch.setattr(runner, "hints_open", lambda lang: True)
+    assert not deckupdate.layout_needed(col, "cn") and runner.ensure_hint_mask(col) is False
+    assert sum(H.has_mask(t["qfmt"]) for t in runner.find_model(col, "cn")["tmpls"]) == 1
+
+
+@pytest.mark.skipif(not CHROME, reason="needs Chrome")
+def test_old_hint_text_never_shows_the_answer(col):
+    col, nids = col
+    runner.set_hints_open(col, "cn", True)
+    nid = nids["gaoxing"]                            # 高兴 / 高興, gāo xìng
+    _old_hints(col, nid, ["Also: glad (e.g. 很高兴 / 很高興 (hěn gāo xìng)); cheerful (English words stay)",
+                          "gāo xìng · a common word"], H.not_hint(["高兴地|高興地", "开心"]))
+    card = {c.ord: c for c in col.get_note(nid).cards()}[2]
+    css = runner.find_model(col, "cn")["css"]
+    text = visible_text(f"<style>{css}</style>{card.question(reload=True)}")
+    assert "高兴" not in text and "高興" not in text and "gāo xìng" not in text, text
+    assert "很～ / 很～ (hěn ～)" in text and "2 characters · a common word" in text
+    assert "～地" in text and "开心" in text and "cheerful (English words stay)" in text

@@ -12,3 +12,14 @@ except ImportError:  # imported outside Anki (tests)
 
 if mw is not None:
     from . import ui  # noqa: F401  (adds the Tools menu entry)
+    from aqt import gui_hooks
+
+    def _ensure_hint_mask() -> None:
+        """Hints never show the answer, also in notes made before that rule (card template only)."""
+        try:
+            from . import runner
+            runner.ensure_hint_mask(mw.col)
+        except Exception:
+            pass
+
+    gui_hooks.profile_did_open.append(_ensure_hint_mask)

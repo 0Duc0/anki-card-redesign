@@ -7,9 +7,10 @@ import os
 import re
 
 try:
-    from . import fieldnames
+    from . import fieldnames, hints as H
 except ImportError:
     import fieldnames
+    import hints as H
 
 HERE = os.path.join(os.path.dirname(__file__), "templates")
 NAMES = ["1 Simplified → Meaning", "2 Traditional → Meaning", "3 Meaning → Hanzi"]
@@ -111,7 +112,7 @@ def build_cn_templates(model: dict) -> dict:
     back = m(_read("cn_back.html")).replace("%BIG5%", _read("big5_common.txt").strip())
     new = copy.deepcopy(model)
     for i, t in enumerate(new["tmpls"]):
-        t["qfmt"] = m(_read(f"cn_front_{i + 1}.html"))
+        t["qfmt"] = H.set_mask(m(_read(f"cn_front_{i + 1}.html")), m(H.MASK_SNIPPET))
         t["afmt"] = (back.replace("{{SCRIPT}}", SCRIPTS[i])
                      .replace("{{MODE}}", f'<p class="cr-mode">{m(MODES[i])}</p>').replace("{{WORDS}}", m(words_html(ORDERS[i])))
                      .replace("{{FORMDIFF}}", writing_notes_html("cn")).replace("{{STROKES}}", strokes))

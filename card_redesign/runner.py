@@ -244,6 +244,25 @@ def _prepare_templates(col, lang: str, model: dict) -> dict:
     return new
 
 
+def ensure_hint_mask(col) -> bool:
+    """Add the hide-the-answer script to an installed Chinese layout that doesn't have it yet (template only)."""
+    try:
+        model = find_model(col, "cn")
+    except ValueError:
+        return False
+    if not any('<main class="cr ' in t["qfmt"] for t in model["tmpls"]):
+        return False
+    snippet = fieldnames.map_template(H.MASK_SNIPPET, fieldnames.resolve(model, "cn"))
+    changed = False
+    for t in model["tmpls"]:
+        new = H.set_mask(t["qfmt"], snippet)
+        if new != t["qfmt"]:
+            t["qfmt"], changed = new, True
+    if changed:
+        col.models.update_dict(model)
+    return changed
+
+
 def set_hints_open(col, lang: str, on: bool) -> bool:
     """Switch "Always show hints" in the installed card layout right away. False if the layout isn't installed."""
     model = find_model(col, lang)
