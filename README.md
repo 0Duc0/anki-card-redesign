@@ -42,6 +42,8 @@ that holds most of that language's cards. Hover over a language to see the deck.
 **Hints** – *Always show hints* (per language): the hints on the *Meaning → word* cards (other meanings,
 clues, *Not: …*) are shown open, without the *Hints* button. Only the card template changes, so your notes
 stay as they are and you can switch back any time; deck updates keep your choice.
+The hints never show the answer: the word itself becomes "～" (also inside other words on the *Not: …* line and
+in examples), its pinyin is hidden, and a clue that was just the pinyin becomes "N characters".
 
 **Advanced** holds *Update from a file…* (for an update file you downloaded yourself, with *Undo an update…*)
 and the card-layout tools (*Dry run*, *Back up and apply*, *Restore old layout*).

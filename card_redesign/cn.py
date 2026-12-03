@@ -380,6 +380,64 @@ def _show(key: str) -> str:
     return s if not t or t == s else f"{s} / {t}"
 
 
+# --- keep the answer out of its own hints ----------------------------------------------------------------
+_PARENS = re.compile(r"\(([^()]*)\)")
+_TONED = re.compile(r"[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]", re.I)
+
+
+def _readings(fields: dict[str, str]) -> list[list[str]]:
+    """The word's pinyin readings as syllable lists ("qī zǐ · qī zi" -> [["qī", "zǐ"], ["qī", "zi"]])."""
+    text = H.plain(fields.get("PinyinMarked") or fields.get("Pinyin", ""))
+    return [r.split() for r in text.split("·") if r.split()]
+
+
+def _answer_words(fields: dict[str, str]) -> list[str]:
+    return sorted({w for w in (fields.get("Simplified", "").strip(), fields.get("Traditional", "").strip()) if w},
+                  key=len, reverse=True)
+
+
+def hide_answer(text: str, fields: dict[str, str]) -> str:
+    """Replace the answer word (both scripts) and, inside pinyin brackets, its pinyin with "～"."""
+    for w in _answer_words(fields):
+        text = text.replace(w, "～")
+    readings = [r for r in _readings(fields) if r]
+    if not readings:
+        return text
+    pats = [re.compile(r"(?<![\w'])" + r"\s+".join(map(re.escape, r)) + r"(?![\w'])", re.I) for r in readings]
+
+    def bracket(m: re.Match) -> str:
+        inner = m.group(1)
+        if not _TONED.search(inner):           # only pinyin brackets, not English ones
+            return m.group(0)
+        for pat in pats:
+            inner = pat.sub("～", inner)
+        return f"({inner})"
+    return _PARENS.sub(bracket, text)
+
+
+def _flat(s: str) -> str:
+    return re.sub(r"[\s'·.…-]", "", s).lower()
+
+
+def safe_clue(clue: str, fields: dict[str, str]) -> str:
+    """Clue parts ("yì jì · a less common written form") that are or give away the word or its whole pinyin
+    become "N characters"; the rest stays."""
+    if not clue:
+        return clue
+    words = _answer_words(fields)
+    readings = {_flat("".join(r)) for r in _readings(fields)}
+    n = len(fields.get("Simplified", "").strip() or fields.get("Traditional", "").strip())
+    count = (f"{n} character" + ("" if n == 1 else "s")) if n else ""
+    parts = []
+    for part in (p.strip() for p in clue.split(" · ")):
+        flat = _flat(re.sub(r"^starts with\s*", "", part, flags=re.I))
+        if any(w in part for w in words) or (flat and flat in readings):
+            part = count
+        if part and part not in parts:
+            parts.append(part)
+    return " · ".join(parts)
+
+
 def meaning_prompt(fields: dict[str, str], index=None) -> str | None:
     """The new MeaningPromptHTML, or None to leave it. Never shows the Chinese word or its pinyin."""
     old = fields.get("MeaningPromptHTML", "")
@@ -392,12 +450,13 @@ def meaning_prompt(fields: dict[str, str], index=None) -> str | None:
     _, also = _defs_parts(fields.get("DefinitionsHTML", ""))
     items = []
     if also:
-        items.append("Also: " + _esc("; ".join(also[:4])))
-    clue = _clue(fields.get("RecognitionHintHTML", ""))
+        items.append("Also: " + _esc(hide_answer("; ".join(also[:4]), fields)))
+    clue = safe_clue(_clue(fields.get("RecognitionHintHTML", "")), fields)
     if clue:
         items.append(_esc(clue))
     others = index.others(word_key(fields), text) if index is not None else []
-    new = body + H.hints_block(items, H.not_hint(others, _show) if others else "") + H.END
+    show = lambda key: hide_answer(_show(key), fields)  # noqa: E731  other words that contain this one show "～"
+    new = body + H.hints_block(items, H.not_hint(others, show) if others else "") + H.END
     return None if new == old else new
 
 
