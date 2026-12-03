@@ -39,6 +39,10 @@ New words go to the deck the update names; if your decks are named differently (
 *Vietnamese*), the deck with the same ending is used (e.g. *…::99 Dictionary Reference*), otherwise the deck
 that holds most of that language's cards. Hover over a language to see the deck.
 
+**Hints** – *Always show hints* (per language): the hints on the *Meaning → word* cards (other meanings,
+clues, *Not: …*) are shown open, without the *Hints* button. Only the card template changes, so your notes
+stay as they are and you can switch back any time; deck updates keep your choice.
+
 **Advanced** holds *Update from a file…* (for an update file you downloaded yourself, with *Undo an update…*)
 and the card-layout tools (*Dry run*, *Back up and apply*, *Restore old layout*).
 

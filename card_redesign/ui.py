@@ -8,9 +8,9 @@ from aqt import mw
 from aqt.operations import QueryOp
 from aqt.qt import (QAction, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout,
                     QInputDialog, QLabel, QPushButton, Qt, QToolButton, QVBoxLayout, QWidget)
-from aqt.utils import askUser, showInfo, showWarning
+from aqt.utils import askUser, showInfo, showWarning, tooltip
 
-from . import deckupdate, runner, updater
+from . import deckupdate, hints, runner, updater
 
 ADDON_DIR = os.path.dirname(__file__)
 USER_DIR = os.path.join(ADDON_DIR, "user_files")
@@ -412,6 +412,46 @@ def _write_json_report(data: dict, kind: str, lang: str) -> str:
     return path
 
 
+class HintsPanel(QGroupBox):
+    """Always show the hints on the Meaning → word cards (per language; changes only the card template)."""
+
+    def __init__(self, parent) -> None:
+        super().__init__("Hints", parent)
+        lay = QHBoxLayout(self)
+        lay.addWidget(QLabel("Always show hints:"))
+        cfg = mw.addonManager.getConfig(__name__) or {}
+        chosen = cfg.get("hints_open") or {}
+        self.boxes = {}
+        for key, label in LANG_LABELS.items():
+            try:
+                model = runner.find_model(mw.col, key)
+            except Exception:
+                continue        # this language isn't in the collection
+            box = QCheckBox(label.split(" (")[0])
+            box.setChecked(bool(chosen.get(key)) or hints.is_open(model))
+            box.setToolTip("Hints on the Meaning → word cards are shown open, without the \u201cHints\u201d button.")
+            box.toggled.connect(lambda on, k=key: self.toggle(k, on))
+            lay.addWidget(box)
+            self.boxes[key] = box
+        lay.addStretch(1)
+        if not self.boxes:
+            self.setVisible(False)
+
+    def toggle(self, lang: str, on: bool) -> None:
+        cfg = mw.addonManager.getConfig(__name__) or {}
+        cfg.setdefault("hints_open", {})[lang] = on
+        mw.addonManager.writeConfig(__name__, cfg)
+        try:
+            done = runner.set_hints_open(mw.col, lang, on)
+        except Exception as e:
+            showWarning(f"Could not change the card layout:\n{e}")
+            return
+        if done:
+            tooltip("Hints " + ("always shown" if on else "behind the Hints button again") + " from the next card.")
+        else:
+            tooltip("Saved – used when the new card layout is installed.")
+
+
 def open_dialog() -> None:
     if not mw.col:
         return
@@ -420,6 +460,7 @@ def open_dialog() -> None:
     d.setMinimumWidth(640)
     lay = QVBoxLayout(d)
     lay.addWidget(AutoUpdatePanel(d))
+    lay.addWidget(HintsPanel(d))
 
     more = QToolButton()
     more.setText("Advanced")

@@ -63,3 +63,27 @@ def previous_items(body: str) -> list[str]:
     """Hint lines (not the "Not:" line) from a prompt we built before."""
     prev = HINTS_RE.search(body)
     return HINT_ITEM_RE.findall(prev.group(1)) if prev else []
+
+
+# --- "Always show hints": a switch in the card template, not in the notes ------------------------------------
+# The template's <main> gets the class below plus a tiny script/style: every Hints box on the card opens,
+# and its "Hints" button is hidden. Notes stay unchanged, so turning it off brings the button back.
+OPEN_CLASS = "cr-hints-open"
+OPEN_SNIPPET = ('<style data-cr-hints-open>.cr-hints-open .cr-prod-hints>summary{display:none}'
+                '.cr-hints-open .cr-prod-hints{margin-top:10px}</style>'
+                '<script data-cr-hints-open>for(const d of document.querySelectorAll(".cr-hints-open details.cr-prod-hints"))'
+                'd.open=true</script>')
+_OPEN_PARTS = re.compile(r'<(style|script) data-cr-hints-open>.*?</\1>', re.S)
+
+
+def set_open(qfmt: str, on: bool) -> str:
+    """Front template with the always-open switch on or off (idempotent)."""
+    qfmt = _OPEN_PARTS.sub("", qfmt).replace(f" {OPEN_CLASS}", "")
+    if on and '<main class="cr ' in qfmt:
+        qfmt = qfmt.replace('<main class="cr ', f'<main class="cr {OPEN_CLASS} ', 1) + OPEN_SNIPPET
+    return qfmt
+
+
+def is_open(model: dict) -> bool:
+    return any(OPEN_CLASS in t.get("qfmt", "") for t in model.get("tmpls", []))
+

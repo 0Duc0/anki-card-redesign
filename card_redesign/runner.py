@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Callable
 
 try:  # inside Anki this module lives in the package `card_redesign`
-    from . import cn, fieldnames, fonts, jp, vn
+    from . import cn, fieldnames, fonts, hints as H, jp, vn
     from .cn_templates import build_cn_templates
     from .jp_templates import build_jp_templates
     from .vn_templates import build_vn_templates
@@ -21,6 +21,7 @@ try:  # inside Anki this module lives in the package `card_redesign`
 except ImportError:  # tests and tools import it directly
     import cn
     import fieldnames
+    import hints as H
     import fonts
     import jp
     import vn
@@ -225,9 +226,33 @@ def count_missing_cards(col, model: dict, details: dict) -> int:
     return missing
 
 
+def hints_open(lang: str) -> bool:
+    """The user's "Always show hints" choice for this language (add-on config)."""
+    try:
+        from aqt import mw
+        cfg = mw.addonManager.getConfig(__name__) or {}
+        return bool((cfg.get("hints_open") or {}).get(lang, False))
+    except Exception:
+        return False
+
+
 def _prepare_templates(col, lang: str, model: dict) -> dict:
     new = LANGS[lang].build_templates(model)  # raises ValueError if the note type isn't the expected one
+    on = hints_open(lang)
+    for t in new["tmpls"]:
+        t["qfmt"] = H.set_open(t["qfmt"], on)
     return new
+
+
+def set_hints_open(col, lang: str, on: bool) -> bool:
+    """Switch "Always show hints" in the installed card layout right away. False if the layout isn't installed."""
+    model = find_model(col, lang)
+    if not any('<main class="cr ' in t["qfmt"] for t in model["tmpls"]):
+        return False
+    for t in model["tmpls"]:
+        t["qfmt"] = H.set_open(t["qfmt"], on)
+    col.models.update_dict(model)
+    return True
 
 
 def _merge_plan(col, lang: str, model: dict, rep: "Report") -> list:

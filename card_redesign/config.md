@@ -1,0 +1,1 @@
+- `hints_open`: per language (`cn`, `jp`, `vn`) – `true` shows the hints on the Meaning → word cards open, without the "Hints" button. Change it in *Tools › Card redesign…*; the card layout is updated right away.
